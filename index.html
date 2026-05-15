@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>สั่งอาหาร</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --orange:#E8521A;--orange-light:#FFF0EA;--orange-dark:#BF3D0E;
+    --green:#2A9D5C;--green-light:#E8F7EE;
+    --bg:#FFF8F5;--card:#FFFFFF;--text:#1A1A1A;--muted:#888;
+    --border:#F0E8E0;--radius:14px;--shadow:0 2px 12px rgba(0,0,0,0.08);
+  }
+  body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  
+  /* ===== TABS ===== */
+  .tab-bar{display:flex;background:#fff;border-bottom:1.5px solid var(--border);position:sticky;top:0;z-index:100}
+  .tab{flex:1;padding:12px 4px;text-align:center;font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;transition:.2s;letter-spacing:.2px}
+  .tab.active{color:var(--orange);border-bottom-color:var(--orange)}
+  .page{display:none}.page.active{display:block}
+  
+  /* ===== HEADER ===== */
+  .page-header{background:linear-gradient(135deg,var(--orange) 0%,#F07034 100%);padding:24px 20px 20px;color:#fff}
+  .page-header h1{font-family:'Prompt',sans-serif;font-size:22px;font-weight:700}
+  .page-header p{font-size:14px;opacity:.85;margin-top:4px}
+  .table-badge{display:inline-block;background:rgba(255,255,255,0.25);padding:4px 14px;border-radius:20px;font-size:13px;margin-top:8px;font-weight:600}
+
+  /* ===== MENU ===== */
+  .category-scroll{display:flex;gap:8px;padding:14px 16px;overflow-x:auto;scrollbar-width:none;background:#fff;border-bottom:1px solid var(--border)}
+  .category-scroll::-webkit-scrollbar{display:none}
+  .cat-btn{white-space:nowrap;padding:6px 16px;border-radius:20px;border:1.5px solid var(--border);background:#fff;font-family:'Sarabun',sans-serif;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;transition:.15s}
+  .cat-btn.active{background:var(--orange);border-color:var(--orange);color:#fff}
+  
+  .menu-list{padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+  .menu-item{background:var(--card);border-radius:var(--radius);padding:14px;display:flex;align-items:center;gap:14px;box-shadow:var(--shadow);border:1px solid var(--border)}
+  .menu-emoji{font-size:36px;width:60px;height:60px;background:var(--orange-light);border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .menu-info{flex:1}
+  .menu-name{font-weight:700;font-size:15px}
+  .menu-desc{font-size:12px;color:var(--muted);margin-top:2px}
+  .menu-price{font-weight:700;color:var(--orange);font-size:15px;margin-top:4px}
+  .qty-ctrl{display:flex;align-items:center;gap:8px;flex-shrink:0}
+  .qty-btn{width:30px;height:30px;border-radius:50%;border:none;background:var(--orange);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-weight:700;transition:.1s}
+  .qty-btn:active{transform:scale(.9)}
+  .qty-btn.minus{background:#fff;border:1.5px solid var(--border);color:var(--text)}
+  .qty-num{font-weight:700;font-size:15px;min-width:20px;text-align:center}
+
+  /* ===== CART BUTTON ===== */
+  .cart-float{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);width:calc(100% - 32px);max-width:400px;background:var(--orange);color:#fff;border:none;border-radius:14px;padding:15px 20px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;box-shadow:0 6px 24px rgba(232,82,26,.4);font-family:'Sarabun',sans-serif;font-size:15px;font-weight:700;transition:.2s;z-index:50}
+  .cart-float:active{transform:translateX(-50%) scale(.98)}
+  .cart-float .cart-count{background:rgba(255,255,255,.3);padding:2px 10px;border-radius:20px}
+  .cart-float.hidden{display:none}
+
+  /* ===== CART PAGE ===== */
+  .cart-items{padding:16px}
+  .cart-card{background:var(--card);border-radius:var(--radius);padding:14px;margin-bottom:10px;box-shadow:var(--shadow);border:1px solid var(--border)}
+  .cart-row{display:flex;justify-content:space-between;align-items:center}
+  .cart-name{font-weight:700;font-size:15px}
+  .cart-sub{font-size:13px;color:var(--muted);margin-top:2px}
+  .cart-price-row{font-weight:700;color:var(--orange);font-size:15px}
+  .remove-btn{background:none;border:none;color:#ccc;font-size:20px;cursor:pointer;padding:4px}
+  .remove-btn:hover{color:#e55}
+  .note-section{padding:0 16px 16px}
+  .note-section label{font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bottom:6px}
+  .note-input{width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:10px;font-family:'Sarabun',sans-serif;font-size:14px;resize:none;background:#fff}
+  .summary-box{background:var(--card);margin:0 16px 100px;border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);border:1px solid var(--border)}
+  .summary-row{display:flex;justify-content:space-between;padding:5px 0;font-size:14px}
+  .summary-row.total{border-top:1.5px solid var(--border);margin-top:8px;padding-top:12px;font-size:17px;font-weight:700;color:var(--orange)}
+  .order-btn{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);width:calc(100% - 32px);max-width:400px;background:var(--green);color:#fff;border:none;border-radius:14px;padding:15px 20px;text-align:center;cursor:pointer;font-family:'Sarabun',sans-serif;font-size:16px;font-weight:700;box-shadow:0 6px 24px rgba(42,157,92,.4);z-index:50}
+  
+  /* ===== ORDER STATUS ===== */
+  .status-header{background:linear-gradient(135deg,var(--green) 0%,#38B870 100%);padding:24px 20px;color:#fff;text-align:center}
+  .status-icon{font-size:52px;margin-bottom:8px}
+  .status-header h2{font-family:'Prompt',sans-serif;font-size:20px;font-weight:700}
+  .order-cards{padding:16px;display:flex;flex-direction:column;gap:10px}
+  .order-card{background:var(--card);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow);border:1px solid var(--border)}
+  .order-card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .order-time{font-size:12px;color:var(--muted)}
+  .status-pill{padding:3px 12px;border-radius:20px;font-size:12px;font-weight:700}
+  .status-pending{background:#FFF3CD;color:#B8860B}
+  .status-cooking{background:#D4EDDA;color:#155724}
+  .status-done{background:#E8F7EE;color:var(--green)}
+  .order-items-list{font-size:13px;color:var(--muted);border-top:1px solid var(--border);padding-top:8px;margin-top:8px}
+  .order-item-line{display:flex;justify-content:space-between;padding:3px 0}
+
+  /* ===== KITCHEN PAGE ===== */
+  .kitchen-header{background:#1A1A2E;padding:20px;color:#fff;display:flex;justify-content:space-between;align-items:center}
+  .kitchen-header h1{font-family:'Prompt',sans-serif;font-size:20px;color:#fff}
+  .live-dot{width:8px;height:8px;border-radius:50%;background:#2A9D5C;display:inline-block;margin-right:6px;animation:pulse 1.5s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  .kitchen-orders{padding:12px;display:flex;flex-direction:column;gap:10px}
+  .kitchen-card{background:#fff;border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);border-left:4px solid var(--orange)}
+  .kitchen-card.done{border-left-color:var(--green);opacity:.7}
+  .kitchen-card-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .table-num{font-family:'Prompt',sans-serif;font-size:18px;font-weight:700;color:var(--orange)}
+  .kitchen-card.done .table-num{color:var(--green)}
+  .time-chip{font-size:12px;background:#F5F5F5;padding:3px 10px;border-radius:20px;color:var(--muted)}
+  .kitchen-items{border-top:1px solid #F0F0F0;padding-top:10px;margin-bottom:12px}
+  .kitchen-item-row{display:flex;justify-content:space-between;padding:4px 0;font-size:14px;font-weight:600}
+  .kitchen-note{font-size:12px;color:var(--muted);background:#F8F8F8;padding:6px 10px;border-radius:8px;margin-bottom:10px;font-style:italic}
+  .done-btn{width:100%;padding:10px;background:var(--green);color:#fff;border:none;border-radius:10px;font-family:'Sarabun',sans-serif;font-size:14px;font-weight:700;cursor:pointer}
+  .done-btn:disabled{background:#ccc;cursor:default}
+  .empty-kitchen{text-align:center;padding:60px 20px;color:var(--muted);font-size:15px}
+  .empty-kitchen .icon{font-size:48px;display:block;margin-bottom:12px}
+  .filter-btns{display:flex;gap:8px;padding:12px 16px;background:#fff;border-bottom:1px solid var(--border)}
+  .filter-btn{padding:6px 16px;border-radius:20px;border:1.5px solid var(--border);background:#fff;font-family:'Sarabun',sans-serif;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer}
+  .filter-btn.active{background:#1A1A2E;border-color:#1A1A2E;color:#fff}
+
+  /* ===== CASHIER PAGE ===== */
+  .cashier-header{background:linear-gradient(135deg,#2C3E6E 0%,#3D5297 100%);padding:20px;color:#fff}
+  .cashier-header h1{font-family:'Prompt',sans-serif;font-size:20px;font-weight:700}
+  .cashier-header p{font-size:13px;opacity:.8;margin-top:4px}
+  .table-selector{padding:12px 16px;display:flex;gap:8px;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--border)}
+  .table-chip{padding:6px 16px;border-radius:20px;border:1.5px solid var(--border);background:#fff;font-family:'Sarabun',sans-serif;font-size:13px;font-weight:700;cursor:pointer;transition:.15s}
+  .table-chip.active{background:#2C3E6E;border-color:#2C3E6E;color:#fff}
+  .table-chip.has-orders{border-color:#E8521A;color:#E8521A}
+  .bill-section{padding:16px}
+  .bill-card{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid var(--border);overflow:hidden;margin-bottom:12px}
+  .bill-card-header{background:#F8F8F8;padding:12px 16px;font-weight:700;font-size:14px;border-bottom:1px solid var(--border);color:var(--muted)}
+  .bill-item{display:flex;justify-content:space-between;padding:10px 16px;border-bottom:.5px solid #F5F5F5;align-items:center}
+  .bill-item:last-child{border-bottom:none}
+  .bill-item-name{font-size:14px;font-weight:600}
+  .bill-item-qty{font-size:12px;color:var(--muted)}
+  .bill-item-price{font-weight:700;font-size:14px;color:var(--orange)}
+  .bill-total{background:linear-gradient(135deg,#2C3E6E 0%,#3D5297 100%);padding:16px;color:#fff;margin:0 16px;border-radius:var(--radius);margin-bottom:12px}
+  .bill-total-row{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px}
+  .bill-total-final{display:flex;justify-content:space-between;font-size:20px;font-weight:700;margin-top:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.3)}
+  .pay-btn{display:block;width:calc(100% - 32px);margin:0 auto 20px;padding:16px;background:var(--orange);color:#fff;border:none;border-radius:14px;font-family:'Sarabun',sans-serif;font-size:16px;font-weight:700;cursor:pointer;box-shadow:0 6px 24px rgba(232,82,26,.4);text-align:center}
+  .no-table{text-align:center;padding:60px 20px;color:var(--muted)}
+  .no-table .icon{font-size:48px;margin-bottom:12px;display:block}
+
+  /* ===== QR PAGE ===== */
+  .qr-page{padding:20px}
+  .qr-card{background:#fff;border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);border:1px solid var(--border);text-align:center;margin-bottom:14px}
+  .qr-table-title{font-family:'Prompt',sans-serif;font-size:16px;font-weight:700;margin-bottom:4px}
+  .qr-sub{font-size:12px;color:var(--muted);margin-bottom:16px}
+  #qr-container{display:flex;flex-wrap:wrap;gap:16px;justify-content:center}
+  .qr-item{text-align:center}
+  .qr-box{background:#fff;border:2px solid var(--orange-light);border-radius:12px;padding:10px;display:inline-block;margin-bottom:6px}
+  .qr-label{font-weight:700;font-size:13px;color:var(--orange)}
+  .qr-note{font-size:12px;color:var(--muted);margin-top:2px}
+
+  /* modal */
+  .modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;align-items:flex-end;justify-content:center}
+  .modal-bg.show{display:flex}
+  .modal{background:#fff;border-radius:20px 20px 0 0;padding:24px 20px;width:100%;max-width:480px;animation:slideUp .25s ease}
+  @keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+  .modal h3{font-family:'Prompt',sans-serif;font-size:18px;font-weight:700;margin-bottom:16px;text-align:center}
+  .modal-btn{display:block;width:100%;padding:14px;background:var(--orange);color:#fff;border:none;border-radius:12px;font-family:'Sarabun',sans-serif;font-size:15px;font-weight:700;cursor:pointer;margin-top:10px}
+  .modal-btn.secondary{background:#F5F5F5;color:var(--text)}
+
+  .toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#1A1A1A;color:#fff;padding:10px 20px;border-radius:30px;font-size:14px;font-weight:600;z-index:300;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<div class="tab-bar">
+  <div class="tab active" onclick="switchTab('order')">🍽️ สั่งอาหาร</div>
+  <div class="tab" onclick="switchTab('status')">📋 ออเดอร์</div>
+  <div class="tab" onclick="switchTab('kitchen')">👨‍🍳 ครัว</div>
+  <div class="tab" onclick="switchTab('cashier')">💰 แคชเชียร์</div>
+  <div class="tab" onclick="switchTab('qr')">QR โต๊ะ</div>
+  <div class="tab" onclick="switchTab('manage')">⚙️ เมนู</div>
+</div>
+
+<!-- ===== ORDER PAGE ===== -->
+<div id="page-order" class="page active">
+  <div class="page-header">
+    <h1>ร้านอาหารตามสั่ง</h1>
+    <p>เลือกเมนูที่ต้องการสั่ง</p>
+    <span class="table-badge" id="order-table-badge">โต๊ะ 1</span>
+  </div>
+  <div class="category-scroll" id="category-scroll"></div>
+  <div class="menu-list" id="menu-list"></div>
+  <div style="height:90px"></div>
+  <button class="cart-float hidden" id="cart-float-btn" onclick="switchTab('cart')">
+    <span>🛒 ดูตะกร้าสินค้า</span>
+    <span class="cart-count" id="cart-count-badge">0 รายการ</span>
+  </button>
+</div>
+
+<!-- ===== CART PAGE ===== -->
+<div id="page-cart" class="page">
+  <div class="page-header" style="background:linear-gradient(135deg,#555 0%,#333 100%)">
+    <h1>ตะกร้าสินค้า</h1>
+    <p id="cart-table-info">โต๊ะ 1</p>
+  </div>
+  <div class="cart-items" id="cart-items"></div>
+  <div class="note-section">
+    <label>📝 หมายเหตุพิเศษ (ไม่ใส่ผัก, ไม่เผ็ด ฯลฯ)</label>
+    <textarea class="note-input" id="order-note" rows="2" placeholder="เช่น ไม่เผ็ด, ไม่ใส่ผักชี..."></textarea>
+  </div>
+  <div class="summary-box" id="cart-summary"></div>
+  <div style="height:80px"></div>
+  <button class="order-btn" onclick="placeOrder()">✅ ยืนยันสั่งอาหาร</button>
+</div>
+
+<!-- ===== STATUS PAGE ===== -->
+<div id="page-status" class="page">
+  <div class="status-header">
+    <div class="status-icon">📋</div>
+    <h2>รายการออเดอร์ของคุณ</h2>
+    <p style="font-size:14px;opacity:.85;margin-top:4px" id="status-table-info">โต๊ะ 1</p>
+  </div>
+  <div class="order-cards" id="order-cards"></div>
+</div>
+
+<!-- ===== KITCHEN PAGE ===== -->
+<div id="page-kitchen" class="page">
+  <div class="kitchen-header">
+    <div>
+      <h1>🔥 หน้าครัว</h1>
+      <p style="font-size:13px;opacity:.7;margin-top:2px">รับออเดอร์จากทุกโต๊ะ</p>
+    </div>
+    <div style="font-size:13px;opacity:.8"><span class="live-dot"></span>Live</div>
+  </div>
+  <div class="filter-btns">
+    <button class="filter-btn active" onclick="setKitchenFilter('pending',this)">⏳ รอทำ</button>
+    <button class="filter-btn" onclick="setKitchenFilter('cooking',this)">🔥 กำลังทำ</button>
+    <button class="filter-btn" onclick="setKitchenFilter('all',this)">ทั้งหมด</button>
+  </div>
+  <div class="kitchen-orders" id="kitchen-orders"></div>
+</div>
+
+<!-- ===== CASHIER PAGE ===== -->
+<div id="page-cashier" class="page">
+  <div class="cashier-header">
+    <h1>💰 แคชเชียร์</h1>
+    <p>เลือกโต๊ะเพื่อคิดเงิน</p>
+  </div>
+  <div class="table-selector" id="table-selector"></div>
+  <div id="bill-content"></div>
+</div>
+
+<!-- ===== QR PAGE ===== -->
+<div id="page-qr" class="page">
+  <div class="page-header">
+    <h1>QR Code โต๊ะ</h1>
+    <p>พิมพ์และวางที่โต๊ะ</p>
+  </div>
+  <div class="qr-page">
+    <div id="qr-container"></div>
+    <div style="background:#FFF3CD;border-radius:12px;padding:14px;margin-top:10px;font-size:13px;color:#856404">
+      💡 <strong>วิธีใช้:</strong> เมื่อลูกค้าสแกน QR จะเปิดหน้าสั่งอาหารพร้อมเลือกโต๊ะอัตโนมัติ สามารถส่ง link ให้ลูกค้าโดยตรงได้เลย
+    </div>
+  </div>
+</div>
+
+<!-- ===== MANAGE MENU PAGE ===== -->
+<div id="page-manage" class="page">
+  <div class="page-header" style="background:linear-gradient(135deg,#5C3D8F 0%,#7B5BA6 100%)">
+    <h1>⚙️ จัดการเมนู</h1>
+    <p>เพิ่ม แก้ไข หรือลบรายการอาหาร</p>
+  </div>
+  <div style="padding:14px 16px;display:flex;gap:10px;background:#fff;border-bottom:1px solid var(--border)">
+    <button onclick="openAddModal()" style="flex:1;padding:10px;background:#5C3D8F;color:#fff;border:none;border-radius:10px;font-family:'Sarabun',sans-serif;font-size:14px;font-weight:700;cursor:pointer">+ เพิ่มเมนูใหม่</button>
+    <button onclick="resetToDefault()" style="padding:10px 16px;background:#F5F5F5;color:var(--muted);border:none;border-radius:10px;font-family:'Sarabun',sans-serif;font-size:13px;font-weight:600;cursor:pointer">รีเซ็ต</button>
+  </div>
+  <div id="manage-category-filter" style="display:flex;gap:8px;padding:12px 16px;overflow-x:auto;scrollbar-width:none;background:#FAFAFA;border-bottom:1px solid var(--border)"></div>
+  <div id="manage-list" style="padding:12px 16px;display:flex;flex-direction:column;gap:8px"></div>
+  <div style="height:20px"></div>
+</div>
+
+<!-- Modal: add/edit menu item -->
+<div class="modal-bg" id="menu-edit-modal">
+  <div class="modal" style="max-height:90vh;overflow-y:auto;border-radius:20px 20px 0 0">
+    <h3 id="modal-edit-title">➕ เพิ่มเมนูใหม่</h3>
+
+    <div style="margin-bottom:14px">
+      <label style="font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bottom:6px">รูปเมนู (Emoji)</label>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+        <div id="emoji-preview" style="font-size:40px;width:60px;height:60px;background:var(--orange-light);border-radius:12px;display:flex;align-items:center;justify-content:center">🍳</div>
+        <div style="flex:1">
+          <input type="text" id="edit-emoji-input" maxlength="2" placeholder="พิมพ์ emoji" style="width:100%;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:20px;text-align:center;font-family:'Sarabun',sans-serif" oninput="previewEmoji(this.value)">
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">หรือเลือกจากด้านล่าง</div>
+        </div>
+      </div>
+      <div id="emoji-grid" style="display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-height:140px;overflow-y:auto;padding:4px;border:1px solid var(--border);border-radius:10px;background:#FAFAFA"></div>
+    </div>
+
+    <div style="margin-bottom:12px">
+      <label style="font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bottom:6px">ชื่อเมนู *</label>
+      <input type="text" id="edit-name" placeholder="เช่น ข้าวผัดหมู" style="width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:10px;font-family:'Sarabun',sans-serif;font-size:14px">
+    </div>
+
+    <div style="margin-bottom:12px">
+      <label style="font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bottom:6px">รายละเอียด</label>
+      <input type="text" id="edit-desc" placeholder="เช่น หมูสับ กะเพรา ไข่ดาว" style="width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:10px;font-family:'Sarabun',sans-serif;font-size:14px">
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
+      <div>
+        <label style="font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bottom:6px">ราคา (บาท) *</label>
+        <input type="number" id="edit-price" placeholder="0" min="0" style="width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:10px;font-family:'Sarabun',sans-serif;font-size:14px">
+      </div>
+      <div>
+        <label style="font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bottom:6px">หมวดหมู่ *</label>
+        <div style="display:flex;gap:6px;flex-direction:column">
+          <select id="edit-cat-select" style="width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:10px;font-family:'Sarabun',sans-serif;font-size:13px" onchange="onCatSelectChange(this.value)"></select>
+          <input type="text" id="edit-cat-new" placeholder="หมวดใหม่..." style="display:none;width:100%;padding:8px 12px;border:1.5px solid var(--orange);border-radius:10px;font-family:'Sarabun',sans-serif;font-size:13px">
+        </div>
+      </div>
+    </div>
+
+    <input type="hidden" id="edit-item-id">
+    <button class="modal-btn" onclick="saveMenuItem()">💾 บันทึก</button>
+    <button class="modal-btn secondary" onclick="closeEditModal()">ยกเลิก</button>
+  </div>
+</div>
+
+<!-- Modal: delete confirm -->
+<div class="modal-bg" id="delete-modal">
+  <div class="modal" style="text-align:center">
+    <div style="font-size:44px;margin-bottom:8px">🗑️</div>
+    <h3>ลบเมนูนี้?</h3>
+    <p id="delete-modal-name" style="color:var(--muted);font-size:14px;margin-bottom:16px"></p>
+    <button class="modal-btn" style="background:#E53E3E" onclick="confirmDelete()">ลบ</button>
+    <button class="modal-btn secondary" onclick="document.getElementById('delete-modal').classList.remove('show')">ยกเลิก</button>
+  </div>
+</div>
+
+<!-- Modal: table select -->
+<div class="modal-bg" id="table-modal">
+  <div class="modal">
+    <h3>🪑 เลือกโต๊ะของคุณ</h3>
+    <div id="modal-table-btns" style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px"></div>
+  </div>
+</div>
+
+<!-- Modal: order success -->
+<div class="modal-bg" id="success-modal">
+  <div class="modal" style="text-align:center">
+    <div style="font-size:52px;margin-bottom:8px">🎉</div>
+    <h3>สั่งอาหารสำเร็จ!</h3>
+    <p style="color:var(--muted);font-size:14px;margin-bottom:16px">ครัวได้รับออเดอร์แล้ว กรุณารอสักครู่</p>
+    <button class="modal-btn" onclick="closeSuccessModal()">ดูสถานะออเดอร์</button>
+    <button class="modal-btn secondary" onclick="continueOrder()">สั่งเพิ่มเติม</button>
+  </div>
+</div>
+
+<!-- Modal: bill confirm -->
+<div class="modal-bg" id="bill-modal">
+  <div class="modal">
+    <h3>✅ ชำระเงินเสร็จสิ้น</h3>
+    <p style="text-align:center;color:var(--muted);font-size:14px;margin-bottom:16px">ลบข้อมูลออเดอร์ของโต๊ะนี้ออกจากระบบแล้ว</p>
+    <button class="modal-btn" onclick="document.getElementById('bill-modal').classList.remove('show')">ปิด</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DEFAULT_MENU = [
+  {id:1,cat:'ข้าวผัด',name:'ข้าวผัดหมู',price:60,emoji:'🍳',desc:'ข้าวผัดหมูหอม ใส่ไข่'},
+  {id:2,cat:'ข้าวผัด',name:'ข้าวผัดกุ้ง',price:70,emoji:'🦐',desc:'ข้าวผัดกุ้งสด ใส่ไข่'},
+  {id:3,cat:'ข้าวผัด',name:'ข้าวผัดไก่',price:60,emoji:'🐓',desc:'ข้าวผัดไก่ หอมหวาน'},
+  {id:4,cat:'ผัด',name:'ผัดกะเพราหมู',price:65,emoji:'🌿',desc:'หมูสับ กะเพรา ไข่ดาว'},
+  {id:5,cat:'ผัด',name:'ผัดกะเพราไก่',price:65,emoji:'🍗',desc:'ไก่สับ กะเพรา ไข่ดาว'},
+  {id:6,cat:'ผัด',name:'ผัดผักรวม',price:55,emoji:'🥦',desc:'ผักสด 5 อย่าง'},
+  {id:7,cat:'ผัด',name:'ผัดซีอิ๊วหมู',price:60,emoji:'🥢',desc:'หมู เส้นใหญ่ ผักคะน้า'},
+  {id:8,cat:'ต้ม/แกง',name:'ต้มยำกุ้ง',price:80,emoji:'🍲',desc:'กุ้งสด เห็ด ตะไคร้'},
+  {id:9,cat:'ต้ม/แกง',name:'ต้มข่าไก่',price:70,emoji:'🫕',desc:'ไก่ กะทิ ข่า ตะไคร้'},
+  {id:10,cat:'ต้ม/แกง',name:'แกงเขียวหวาน',price:75,emoji:'🟢',desc:'ไก่ มะเขือ กะทิ'},
+  {id:11,cat:'เครื่องดื่ม',name:'น้ำเปล่า',price:10,emoji:'💧',desc:'น้ำดื่ม 600ml'},
+  {id:12,cat:'เครื่องดื่ม',name:'ชาเย็น',price:25,emoji:'🧋',desc:'ชาไทยใส่นมข้น'},
+  {id:13,cat:'เครื่องดื่ม',name:'โค้ก',price:25,emoji:'🥤',desc:'โค้ก กระป๋อง'},
+  {id:14,cat:'เครื่องดื่ม',name:'น้ำส้ม',price:30,emoji:'🍊',desc:'น้ำส้มคั้นสด'},
+];
+function loadMenu(){return JSON.parse(localStorage.getItem('restaurant_menu')||'null')||DEFAULT_MENU.map(x=>({...x}))}
+function saveMenu(m){localStorage.setItem('restaurant_menu',JSON.stringify(m))}
+let MENU = loadMenu();
+const TABLES = [1,2,3,4,5,6,7,8,9,10];
+function getCategories(){return['ทั้งหมด',...new Set(MENU.map(m=>m.cat))]}
+
+let currentTable = parseInt(new URLSearchParams(location.search).get('table')) || 1;
+let cart = {};
+let kitchenFilter = 'pending';
+let cashierTable = null;
+
+function getOrders(){return JSON.parse(localStorage.getItem('restaurant_orders')||'[]')}
+function saveOrders(o){localStorage.setItem('restaurant_orders',JSON.stringify(o))}
+
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2000);
+}
+
+function switchTab(tab){
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    const tabs=['order','cart','status','kitchen','cashier','qr','manage'];
+    t.classList.toggle('active',tabs[i]===tab);
+  });
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  const pg=document.getElementById('page-'+tab);
+  if(pg)pg.classList.add('active');
+  if(tab==='status')renderStatus();
+  if(tab==='kitchen')renderKitchen();
+  if(tab==='cashier')renderCashier();
+  if(tab==='qr')renderQR();
+  if(tab==='cart')renderCart();
+  if(tab==='manage')renderManage();
+}
+
+// ===== MENU =====
+let activeCategory = 'ทั้งหมด';
+function initMenu(){
+  const cats=getCategories();
+  const cs=document.getElementById('category-scroll');
+  cs.innerHTML=cats.map(c=>`<button class="cat-btn${c===activeCategory?' active':''}" onclick="filterMenu('${c}',this)">${c}</button>`).join('');
+  renderMenu();
+  updateCartBtn();
+  document.getElementById('order-table-badge').textContent='โต๊ะ '+currentTable;
+  document.getElementById('cart-table-info').textContent='โต๊ะ '+currentTable;
+  document.getElementById('status-table-info').textContent='โต๊ะ '+currentTable;
+}
+function filterMenu(cat,el){
+  activeCategory=cat;
+  document.querySelectorAll('.cat-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  renderMenu();
+}
+function renderMenu(){
+  const items=activeCategory==='ทั้งหมด'?MENU:MENU.filter(m=>m.cat===activeCategory);
+  document.getElementById('menu-list').innerHTML=items.map(m=>`
+    <div class="menu-item">
+      <div class="menu-emoji">${m.emoji}</div>
+      <div class="menu-info">
+        <div class="menu-name">${m.name}</div>
+        <div class="menu-desc">${m.desc}</div>
+        <div class="menu-price">${m.price} บาท</div>
+      </div>
+      <div class="qty-ctrl">
+        <button class="qty-btn minus" onclick="updateCart(${m.id},-1)">−</button>
+        <span class="qty-num" id="qty-${m.id}">${cart[m.id]||0}</span>
+        <button class="qty-btn" onclick="updateCart(${m.id},1)">+</button>
+      </div>
+    </div>
+  `).join('');
+}
+function updateCart(id,delta){
+  cart[id]=(cart[id]||0)+delta;
+  if(cart[id]<0)cart[id]=0;
+  const el=document.getElementById('qty-'+id);
+  if(el)el.textContent=cart[id];
+  updateCartBtn();
+}
+function updateCartBtn(){
+  const total=Object.values(cart).reduce((a,b)=>a+b,0);
+  const btn=document.getElementById('cart-float-btn');
+  const badge=document.getElementById('cart-count-badge');
+  if(total>0){btn.classList.remove('hidden');badge.textContent=total+' รายการ';}
+  else btn.classList.add('hidden');
+}
+
+// ===== CART =====
+function renderCart(){
+  const items=MENU.filter(m=>cart[m.id]>0);
+  const el=document.getElementById('cart-items');
+  if(items.length===0){el.innerHTML='<p style="text-align:center;padding:40px;color:var(--muted)">ยังไม่มีรายการ</p>';return;}
+  el.innerHTML=items.map(m=>`
+    <div class="cart-card">
+      <div class="cart-row">
+        <div>
+          <div class="cart-name">${m.emoji} ${m.name}</div>
+          <div class="cart-sub">${m.price} × ${cart[m.id]} ชิ้น</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="qty-ctrl">
+            <button class="qty-btn minus" style="width:26px;height:26px;font-size:15px" onclick="updateCartQty(${m.id},-1)">−</button>
+            <span class="qty-num">${cart[m.id]}</span>
+            <button class="qty-btn" style="width:26px;height:26px;font-size:15px" onclick="updateCartQty(${m.id},1)">+</button>
+          </div>
+          <button class="remove-btn" onclick="removeFromCart(${m.id})">✕</button>
+        </div>
+      </div>
+      <div class="cart-price-row" style="text-align:right;margin-top:6px">${(m.price*cart[m.id]).toLocaleString()} บาท</div>
+    </div>
+  `).join('');
+  renderCartSummary(items);
+}
+function updateCartQty(id,delta){
+  cart[id]=(cart[id]||0)+delta;
+  if(cart[id]<=0)delete cart[id];
+  renderCart();updateCartBtn();
+}
+function removeFromCart(id){delete cart[id];renderCart();updateCartBtn();}
+function renderCartSummary(items){
+  const subtotal=items.reduce((a,m)=>a+m.price*cart[m.id],0);
+  const vat=Math.round(subtotal*0.07);
+  document.getElementById('cart-summary').innerHTML=`
+    <div class="summary-row"><span>ราคาอาหาร</span><span>${subtotal.toLocaleString()} บาท</span></div>
+    <div class="summary-row"><span>VAT 7%</span><span>${vat.toLocaleString()} บาท</span></div>
+    <div class="summary-row total"><span>รวมทั้งสิ้น</span><span>${(subtotal+vat).toLocaleString()} บาท</span></div>
+  `;
+}
+function placeOrder(){
+  const items=MENU.filter(m=>cart[m.id]>0);
+  if(items.length===0){showToast('กรุณาเลือกอาหาร');return;}
+  const orders=getOrders();
+  const note=document.getElementById('order-note').value;
+  const subtotal=items.reduce((a,m)=>a+m.price*cart[m.id],0);
+  orders.push({
+    id:Date.now(),table:currentTable,
+    items:items.map(m=>({id:m.id,name:m.name,qty:cart[m.id],price:m.price,emoji:m.emoji})),
+    note,subtotal,vat:Math.round(subtotal*.07),total:subtotal+Math.round(subtotal*.07),
+    time:new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}),
+    status:'pending'
+  });
+  saveOrders(orders);
+  cart={};document.getElementById('order-note').value='';
+  updateCartBtn();renderMenu();
+  document.getElementById('success-modal').classList.add('show');
+}
+function closeSuccessModal(){
+  document.getElementById('success-modal').classList.remove('show');
+  switchTab('status');
+}
+function continueOrder(){
+  document.getElementById('success-modal').classList.remove('show');
+  switchTab('order');
+}
+
+// ===== STATUS =====
+function renderStatus(){
+  const orders=getOrders().filter(o=>o.table===currentTable);
+  const el=document.getElementById('order-cards');
+  if(orders.length===0){
+    el.innerHTML='<div style="text-align:center;padding:60px 20px;color:var(--muted)"><div style="font-size:48px;margin-bottom:12px">🍽️</div><p>ยังไม่มีออเดอร์</p></div>';return;
+  }
+  el.innerHTML=orders.reverse().map(o=>{
+    const statusText={pending:'⏳ รอทำ',cooking:'🔥 กำลังทำ',done:'✅ เสร็จแล้ว'}[o.status]||'รอทำ';
+    const statusCls={pending:'status-pending',cooking:'status-cooking',done:'status-done'}[o.status]||'status-pending';
+    return `<div class="order-card">
+      <div class="order-card-header">
+        <span class="order-time">🕐 ${o.time}</span>
+        <span class="status-pill ${statusCls}">${statusText}</span>
+      </div>
+      ${o.note?`<div style="font-size:12px;color:var(--muted);margin-bottom:8px;font-style:italic">📝 ${o.note}</div>`:''}
+      <div class="order-items-list">
+        ${o.items.map(i=>`<div class="order-item-line"><span>${i.emoji} ${i.name} × ${i.qty}</span><span>${(i.price*i.qty).toLocaleString()} บาท</span></div>`).join('')}
+        <div class="order-item-line" style="font-weight:700;border-top:1px solid #eee;margin-top:6px;padding-top:6px;color:var(--orange)"><span>รวม</span><span>${o.total.toLocaleString()} บาท</span></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ===== KITCHEN =====
+function setKitchenFilter(f,el){
+  kitchenFilter=f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  renderKitchen();
+}
+function renderKitchen(){
+  let orders=getOrders();
+  if(kitchenFilter!=='all')orders=orders.filter(o=>o.status===kitchenFilter);
+  orders=orders.filter(o=>o.status!=='paid');
+  const el=document.getElementById('kitchen-orders');
+  if(orders.length===0){
+    el.innerHTML=`<div class="empty-kitchen"><span class="icon">✅</span><p>ไม่มีออเดอร์ที่รอดำเนินการ</p></div>`;return;
+  }
+  el.innerHTML=orders.map(o=>`
+    <div class="kitchen-card${o.status==='done'?' done':''}">
+      <div class="kitchen-card-top">
+        <span class="table-num">โต๊ะ ${o.table}</span>
+        <span class="time-chip">🕐 ${o.time}</span>
+      </div>
+      <div class="kitchen-items">
+        ${o.items.map(i=>`<div class="kitchen-item-row"><span>${i.emoji} ${i.name}</span><span>× ${i.qty}</span></div>`).join('')}
+      </div>
+      ${o.note?`<div class="kitchen-note">📝 ${o.note}</div>`:''}
+      ${o.status==='pending'?`<button class="done-btn" style="background:var(--orange)" onclick="updateOrderStatus(${o.id},'cooking')">🔥 เริ่มทำอาหาร</button>`:''}
+      ${o.status==='cooking'?`<button class="done-btn" onclick="updateOrderStatus(${o.id},'done')">✅ เสร็จแล้ว</button>`:''}
+      ${o.status==='done'?`<button class="done-btn" disabled>✅ เสร็จแล้ว</button>`:''}
+    </div>
+  `).join('');
+}
+function updateOrderStatus(id,status){
+  const orders=getOrders();
+  const o=orders.find(x=>x.id===id);
+  if(o){o.status=status;saveOrders(orders);renderKitchen();showToast(status==='cooking'?'🔥 เริ่มทำอาหารแล้ว':'✅ อาหารเสร็จแล้ว');}
+}
+
+// ===== CASHIER =====
+function renderCashier(){
+  const orders=getOrders();
+  const ts=document.getElementById('table-selector');
+  ts.innerHTML=TABLES.map(t=>{
+    const tOrders=orders.filter(o=>o.table===t&&o.status!=='paid');
+    const hasPending=tOrders.length>0;
+    return `<button class="table-chip${cashierTable===t?' active':''}${hasPending?' has-orders':''}" onclick="selectCashierTable(${t})">โต๊ะ ${t}${hasPending?' 🔴':''}</button>`;
+  }).join('');
+  renderBill();
+}
+function selectCashierTable(t){
+  cashierTable=t;renderCashier();
+}
+function renderBill(){
+  const el=document.getElementById('bill-content');
+  if(!cashierTable){
+    el.innerHTML='<div class="no-table"><span class="icon">💳</span><p>เลือกโต๊ะเพื่อดูบิล</p></div>';return;
+  }
+  const orders=getOrders().filter(o=>o.table===cashierTable&&o.status!=='paid');
+  if(orders.length===0){
+    el.innerHTML='<div class="no-table"><span class="icon">✅</span><p>โต๊ะนี้ไม่มีออเดอร์ค้างชำระ</p></div>';return;
+  }
+  // aggregate items
+  const itemMap={};
+  orders.forEach(o=>o.items.forEach(i=>{
+    if(!itemMap[i.id])itemMap[i.id]={...i,qty:0,total:0};
+    itemMap[i.id].qty+=i.qty;
+    itemMap[i.id].total+=i.price*i.qty;
+  }));
+  const allItems=Object.values(itemMap);
+  const subtotal=orders.reduce((a,o)=>a+o.subtotal,0);
+  const vat=orders.reduce((a,o)=>a+o.vat,0);
+  const total=subtotal+vat;
+  el.innerHTML=`
+    <div class="bill-section">
+      <div class="bill-card">
+        <div class="bill-card-header">📋 รายการอาหาร — โต๊ะ ${cashierTable}</div>
+        ${allItems.map(i=>`
+          <div class="bill-item">
+            <div><div class="bill-item-name">${i.emoji} ${i.name}</div><div class="bill-item-qty">× ${i.qty} ชิ้น</div></div>
+            <div class="bill-item-price">${i.total.toLocaleString()} บาท</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+    <div class="bill-total">
+      <div class="bill-total-row"><span>ราคาอาหาร</span><span>${subtotal.toLocaleString()} บาท</span></div>
+      <div class="bill-total-row"><span>VAT 7%</span><span>${vat.toLocaleString()} บาท</span></div>
+      <div class="bill-total-final"><span>💰 รวมทั้งสิ้น</span><span>${total.toLocaleString()} บาท</span></div>
+    </div>
+    <button class="pay-btn" onclick="confirmPay()">✅ รับชำระเงิน ${total.toLocaleString()} บาท</button>
+  `;
+}
+function confirmPay(){
+  const orders=getOrders();
+  orders.forEach(o=>{if(o.table===cashierTable)o.status='paid';});
+  saveOrders(orders);
+  document.getElementById('bill-modal').classList.add('show');
+  cashierTable=null;renderCashier();
+}
+
+// ===== QR =====
+function renderQR(){
+  const container=document.getElementById('qr-container');
+  container.innerHTML='';
+  TABLES.slice(0,8).forEach(t=>{
+    const div=document.createElement('div');
+    div.className='qr-item';
+    const url=`${location.origin}${location.pathname}?table=${t}`;
+    div.innerHTML=`<div class="qr-box" id="qr-table-${t}"></div><div class="qr-label">โต๊ะ ${t}</div>`;
+    container.appendChild(div);
+    setTimeout(()=>{
+      new QRCode(document.getElementById('qr-table-'+t),{text:url,width:100,height:100,colorDark:'#E8521A',colorLight:'#FFFFFF'});
+    },100);
+  });
+}
+
+// ===== MANAGE MENU =====
+const FOOD_EMOJIS=['🍳','🍲','🍜','🍝','🍛','🍱','🍣','🍤','🥘','🫕','🥗','🥙','🌮','🌯','🥪','🍔','🍟','🌭','🍕','🥨','🥐','🍞','🥚','🧀','🥓','🥩','🍗','🍖','🦐','🦑','🦀','🦞','🐟','🐠','🥦','🥕','🌽','🍅','🥑','🧅','🧄','🥜','🍄','🌿','🫚','🧂','🍜','🥢','🍚','🥟','🍘','🍡','🧆','🥮','🍢','🧋','🍵','☕','🧃','🥤','🍺','🥛','💧','🍊','🍋','🍇','🍓','🍑','🍒','🥭','🍍','🥝','🍈','🫐'];
+let manageFilter='ทั้งหมด';
+let deleteTargetId=null;
+
+function renderManage(){
+  const cats=getCategories();
+  // category filter
+  const cf=document.getElementById('manage-category-filter');
+  cf.innerHTML=cats.map(c=>`<button onclick="setManageFilter('${c}',this)" style="white-space:nowrap;padding:5px 14px;border-radius:20px;border:1.5px solid ${c===manageFilter?'#5C3D8F':'var(--border)'};background:${c===manageFilter?'#5C3D8F':'#fff'};color:${c===manageFilter?'#fff':'var(--muted)'};font-family:'Sarabun',sans-serif;font-size:13px;font-weight:600;cursor:pointer;flex-shrink:0">${c}</button>`).join('');
+  // list
+  const items=manageFilter==='ทั้งหมด'?MENU:MENU.filter(m=>m.cat===manageFilter);
+  const el=document.getElementById('manage-list');
+  if(items.length===0){el.innerHTML='<p style="text-align:center;padding:40px;color:var(--muted)">ไม่มีรายการ</p>';return;}
+  el.innerHTML=items.map(m=>`
+    <div style="background:#fff;border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:var(--shadow);border:1px solid var(--border)">
+      <div style="font-size:28px;width:50px;height:50px;background:var(--orange-light);border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0">${m.emoji}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.name}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:1px">${m.cat} · ${m.desc}</div>
+        <div style="font-weight:700;color:var(--orange);font-size:14px;margin-top:2px">${m.price} บาท</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-shrink:0">
+        <button onclick="openEditModal(${m.id})" style="padding:7px 12px;background:#5C3D8F;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:'Sarabun',sans-serif">แก้ไข</button>
+        <button onclick="openDeleteModal(${m.id})" style="padding:7px 10px;background:#FFF0F0;color:#E53E3E;border:1px solid #FFCDD2;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:'Sarabun',sans-serif">ลบ</button>
+      </div>
+    </div>
+  `).join('');
+}
+function setManageFilter(f,el){manageFilter=f;renderManage();}
+
+function buildEmojiGrid(selected){
+  document.getElementById('emoji-grid').innerHTML=FOOD_EMOJIS.map(e=>`<button onclick="selectEmoji('${e}')" style="font-size:22px;padding:4px;border:2px solid ${e===selected?'var(--orange)':'transparent'};border-radius:8px;background:${e===selected?'var(--orange-light)':'transparent'};cursor:pointer;line-height:1" id="eg-${e.codePointAt(0)}">${e}</button>`).join('');
+}
+function selectEmoji(e){
+  document.getElementById('edit-emoji-input').value=e;
+  previewEmoji(e);
+  buildEmojiGrid(e);
+}
+function previewEmoji(v){
+  document.getElementById('emoji-preview').textContent=v||'🍳';
+}
+function buildCatSelect(currentCat){
+  const cats=[...new Set(MENU.map(m=>m.cat))];
+  const sel=document.getElementById('edit-cat-select');
+  sel.innerHTML=cats.map(c=>`<option value="${c}"${c===currentCat?' selected':''}>${c}</option>`).join('')+'<option value="__new__">+ หมวดใหม่...</option>';
+  document.getElementById('edit-cat-new').style.display='none';
+  if(currentCat&&!cats.includes(currentCat)){
+    const opt=document.createElement('option');
+    opt.value=currentCat;opt.textContent=currentCat;opt.selected=true;
+    sel.insertBefore(opt,sel.lastChild);
+  }
+}
+function onCatSelectChange(v){
+  document.getElementById('edit-cat-new').style.display=v==='__new__'?'block':'none';
+  if(v==='__new__')document.getElementById('edit-cat-new').focus();
+}
+
+function openAddModal(){
+  document.getElementById('modal-edit-title').textContent='➕ เพิ่มเมนูใหม่';
+  document.getElementById('edit-item-id').value='';
+  document.getElementById('edit-emoji-input').value='🍳';
+  document.getElementById('emoji-preview').textContent='🍳';
+  document.getElementById('edit-name').value='';
+  document.getElementById('edit-desc').value='';
+  document.getElementById('edit-price').value='';
+  buildCatSelect('');
+  buildEmojiGrid('🍳');
+  document.getElementById('menu-edit-modal').classList.add('show');
+}
+function openEditModal(id){
+  const m=MENU.find(x=>x.id===id);
+  if(!m)return;
+  document.getElementById('modal-edit-title').textContent='✏️ แก้ไขเมนู';
+  document.getElementById('edit-item-id').value=id;
+  document.getElementById('edit-emoji-input').value=m.emoji;
+  document.getElementById('emoji-preview').textContent=m.emoji;
+  document.getElementById('edit-name').value=m.name;
+  document.getElementById('edit-desc').value=m.desc;
+  document.getElementById('edit-price').value=m.price;
+  buildCatSelect(m.cat);
+  buildEmojiGrid(m.emoji);
+  document.getElementById('menu-edit-modal').classList.add('show');
+}
+function closeEditModal(){document.getElementById('menu-edit-modal').classList.remove('show');}
+
+function saveMenuItem(){
+  const id=document.getElementById('edit-item-id').value;
+  const emoji=document.getElementById('edit-emoji-input').value.trim()||'🍳';
+  const name=document.getElementById('edit-name').value.trim();
+  const desc=document.getElementById('edit-desc').value.trim();
+  const price=parseInt(document.getElementById('edit-price').value);
+  const catSel=document.getElementById('edit-cat-select').value;
+  const cat=catSel==='__new__'?document.getElementById('edit-cat-new').value.trim():catSel;
+  if(!name){showToast('กรุณาใส่ชื่อเมนู');return;}
+  if(!price||price<0){showToast('กรุณาใส่ราคาที่ถูกต้อง');return;}
+  if(!cat){showToast('กรุณาเลือกหมวดหมู่');return;}
+  if(id){
+    const idx=MENU.findIndex(x=>x.id===parseInt(id));
+    if(idx>-1)MENU[idx]={...MENU[idx],emoji,name,desc,price,cat};
+    showToast('✅ แก้ไขเมนูแล้ว');
+  } else {
+    const newId=Math.max(0,...MENU.map(m=>m.id))+1;
+    MENU.push({id:newId,cat,name,price,emoji,desc});
+    showToast('✅ เพิ่มเมนูแล้ว');
+  }
+  saveMenu(MENU);
+  closeEditModal();
+  activeCategory='ทั้งหมด';
+  initMenu();
+  renderManage();
+}
+
+function openDeleteModal(id){
+  const m=MENU.find(x=>x.id===id);
+  if(!m)return;
+  deleteTargetId=id;
+  document.getElementById('delete-modal-name').textContent=m.emoji+' '+m.name+' ('+m.price+' บาท)';
+  document.getElementById('delete-modal').classList.add('show');
+}
+function confirmDelete(){
+  const idx=MENU.findIndex(x=>x.id===deleteTargetId);
+  if(idx>-1)MENU.splice(idx,1);
+  saveMenu(MENU);
+  document.getElementById('delete-modal').classList.remove('show');
+  showToast('🗑️ ลบเมนูแล้ว');
+  initMenu();renderManage();
+}
+function resetToDefault(){
+  if(!confirm('รีเซ็ตกลับเป็นเมนูตั้งต้น? รายการที่เพิ่มจะหายไป'))return;
+  localStorage.removeItem('restaurant_menu');
+  MENU.length=0;DEFAULT_MENU.forEach(x=>MENU.push({...x}));
+  saveMenu(MENU);activeCategory='ทั้งหมด';
+  initMenu();renderManage();showToast('✅ รีเซ็ตเมนูแล้ว');
+}
+
+// ===== INIT =====
+// Handle URL table param
+const urlTable=new URLSearchParams(location.search).get('table');
+if(urlTable){
+  currentTable=parseInt(urlTable);
+  showToast('🪑 โต๊ะ '+currentTable);
+}
+
+initMenu();
+
+// Auto-refresh kitchen & status every 5s
+setInterval(()=>{
+  const activePage=document.querySelector('.page.active');
+  if(activePage&&activePage.id==='page-kitchen')renderKitchen();
+  if(activePage&&activePage.id==='page-status')renderStatus();
+  if(activePage&&activePage.id==='page-cashier')renderCashier();
+},5000);
+</script>
+</body>
+</html>
